@@ -44,7 +44,7 @@ def them_viec(viec: ViecMoi):
 @app.patch("/todos/{id_viec}")
 def danh_dau_xong(id_viec: int):
     viec = tim_viec(id_viec)
-    viec["da_xong"] = False
+    viec["da_xong"] = True
     return viec
 
 
