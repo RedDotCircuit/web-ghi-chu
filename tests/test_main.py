@@ -48,3 +48,15 @@ def test_xoa_viec():
 def test_viec_khong_ton_tai_tra_404():
     phan_hoi = client.patch("/todos/99")
     assert phan_hoi.status_code == 404
+
+def test_get_viec_timthay():
+    client.post("/todos", json={"tieu_de": "Hoc pytest"})
+    phan_hoi = client.get("/todos/1")
+    assert phan_hoi.status_code == 200
+    
+
+def test_get_viec_khongtimthay():
+    client.post("/todos", json={"tieu_de": "Hoc pytest"})
+    phan_hoi = client.get("/todos/99")
+    assert phan_hoi.status_code == 404
+    

@@ -27,6 +27,10 @@ def trang_chu():
 def xem_danh_sach():
     return danh_sach_viec
 
+@app.get("/todos/{id_viec}")
+def get_viec(id_viec:int):
+    viec = tim_viec(id_viec)
+    return {"viec": viec}
 
 @app.post("/todos")
 def them_viec(viec: ViecMoi):
