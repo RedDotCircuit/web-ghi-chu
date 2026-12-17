@@ -8,8 +8,9 @@ client = TestClient(main.app)
 
 @pytest.fixture(autouse=True)
 def lam_sach():
-    main.danh_sach_viec.clear()
-    main.so_thu_tu_tiep_theo = 1
+    main.tao_bang()
+    with main.ket_noi() as conn:
+        conn.execute("TRUNCATE viec RESTART IDENTITY")
 
 
 def test_trang_chu():

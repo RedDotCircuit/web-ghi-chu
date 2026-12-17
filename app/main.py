@@ -1,21 +1,46 @@
+from contextlib import asynccontextmanager
+
+import psycopg
 from fastapi import FastAPI, HTTPException
+from psycopg.rows import dict_row
 from pydantic import BaseModel
 
-app = FastAPI()
 
-danh_sach_viec = []
-so_thu_tu_tiep_theo = 1
+def ket_noi():
+    # Địa chỉ, người dùng, mật khẩu được đọc từ các biến PG...
+    return psycopg.connect(row_factory=dict_row)
+
+
+def tao_bang():
+    with ket_noi() as conn:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS viec (
+                id SERIAL PRIMARY KEY,
+                tieu_de TEXT NOT NULL,
+                da_xong BOOLEAN NOT NULL DEFAULT FALSE
+            )
+        """)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    tao_bang()
+    yield
+
+
+app = FastAPI(lifespan=lifespan)
 
 
 class ViecMoi(BaseModel):
     tieu_de: str
 
 
-def tim_viec(id_viec: int):
-    for viec in danh_sach_viec:
-        if viec["id"] == id_viec:
-            return viec
-    raise HTTPException(status_code=404, detail="Khong tim thay viec")
+def chay_mot_dong(cau_lenh: str, tham_so: tuple):
+    with ket_noi() as conn:
+        viec = conn.execute(cau_lenh, tham_so).fetchone()
+    if viec is None:
+        raise HTTPException(status_code=404, detail="Khong tim thay viec")
+    return viec
 
 
 @app.get("/")
@@ -25,37 +50,30 @@ def trang_chu():
 
 @app.get("/todos")
 def xem_danh_sach():
-    return danh_sach_viec
+    with ket_noi() as conn:
+        return conn.execute("SELECT * FROM viec ORDER BY id").fetchall()
 
 
 @app.get("/todos/{id_viec}")
-def get_viec(id_viec:int):
-    viec = tim_viec(id_viec)
-    return viec
-    
+def get_viec(id_viec: int):
+    return chay_mot_dong("SELECT * FROM viec WHERE id = %s", (id_viec,))
+
 
 @app.post("/todos")
 def them_viec(viec: ViecMoi):
-    global so_thu_tu_tiep_theo
-    viec_moi = {
-        "id": so_thu_tu_tiep_theo,
-        "tieu_de": viec.tieu_de,
-        "da_xong": False,
-    }
-    danh_sach_viec.append(viec_moi)
-    so_thu_tu_tiep_theo += 1
-    return viec_moi
+    return chay_mot_dong(
+        "INSERT INTO viec (tieu_de) VALUES (%s) RETURNING *", (viec.tieu_de,)
+    )
 
 
 @app.patch("/todos/{id_viec}")
 def danh_dau_xong(id_viec: int):
-    viec = tim_viec(id_viec)
-    viec["da_xong"] = True
-    return viec
+    return chay_mot_dong(
+        "UPDATE viec SET da_xong = TRUE WHERE id = %s RETURNING *", (id_viec,)
+    )
 
 
 @app.delete("/todos/{id_viec}")
 def xoa_viec(id_viec: int):
-    viec = tim_viec(id_viec)
-    danh_sach_viec.remove(viec)
+    chay_mot_dong("DELETE FROM viec WHERE id = %s RETURNING *", (id_viec,))
     return {"thong_diep": "Da xoa", "id": id_viec}
